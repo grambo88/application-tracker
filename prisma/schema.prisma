@@ -1,0 +1,96 @@
+// Job Application Tracker - Prisma schema
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum ApplicationStatus {
+  SAVED // planning to apply / not yet submitted
+  APPLIED
+  OA // online assessment / take-home
+  PHONE_SCREEN
+  INTERVIEW
+  OFFER
+  REJECTED
+  GHOSTED
+  WITHDRAWN
+}
+
+enum EmailClassification {
+  APPLICATION_CONFIRMATION
+  OA_ASSESSMENT
+  INTERVIEW_INVITE
+  REJECTION
+  OFFER
+  RECRUITER_OUTREACH
+  OTHER
+  UNKNOWN
+}
+
+model Application {
+  id          String   @id @default(cuid())
+  company     String
+  role        String
+  location    String?
+  url         String?
+  source      String? // e.g. LinkedIn, company site, referral
+  salaryMin   Int?
+  salaryMax   Int?
+  notes       String?
+  status      ApplicationStatus @default(SAVED)
+  appliedAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  events   StatusEvent[]
+  emails   EmailMessage[]
+
+  @@index([status])
+  @@index([company])
+}
+
+model StatusEvent {
+  id            String            @id @default(cuid())
+  applicationId String
+  application   Application       @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  status        ApplicationStatus
+  note          String?
+  occurredAt    DateTime          @default(now())
+  createdAt     DateTime          @default(now())
+
+  @@index([applicationId])
+}
+
+model EmailMessage {
+  id             String              @id @default(cuid())
+  messageId      String              @unique
+  fromAddress    String
+  fromName       String?
+  subject        String
+  snippet        String?
+  receivedAt     DateTime
+  classification EmailClassification @default(UNKNOWN)
+  confidence     Float               @default(0)
+  matchedCompany String?
+  matchedRole    String?
+  applicationId  String?
+  application    Application?        @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  reviewed       Boolean             @default(false)
+  createdAt      DateTime            @default(now())
+
+  @@index([classification])
+  @@index([applicationId])
+}
+
+model SyncState {
+  id            String    @id @default("singleton")
+  lastSyncedAt  DateTime?
+  lastUid       Int?
+  lastMessage   String?
+}
